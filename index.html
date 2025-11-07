@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quick Math Race</title>
+    <style>
+        /* ส่วน CSS: ดีไซน์สวยล้ำตามคำขอ */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1f005c, #5b0060, #870160, #ac255e, #ca485c, #e16b5c, #f39060, #ffb56b);
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            background-color: rgba(10, 10, 30, 0.9);
+            padding: 40px 60px;
+            border-radius: 20px;
+            box-shadow: 0 0 50px rgba(78, 150, 255, 0.7), 0 0 20px rgba(255, 255, 255, 0.3) inset;
+            text-align: center;
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+        }
+
+        .title {
+            color: #00eaff;
+            text-shadow: 0 0 10px #00eaff;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+        }
+
+        /* ตำแหน่ง Timer ขวาบนสุด */
+        #timer-box {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: #ff0077;
+            color: #fff;
+            padding: 8px 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            box-shadow: 0 0 15px #ff0077;
+            font-size: 1.2em;
+        }
+
+        #question-counter {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: #00eaff;
+            color: #1f005c;
+            padding: 8px 15px;
+            border-radius: 10px;
+            font-weight: bold;
+            box-shadow: 0 0 15px #00eaff;
+            font-size: 1.2em;
+        }
+        
+        #question {
+            font-size: 3em;
+            margin: 30px 0;
+            color: #f39060;
+            text-shadow: 0 0 10px #f39060;
+            min-height: 45px; /* กันการยุบตัว */
+        }
+
+        #answer-input {
+            width: 80%;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border: none;
+            border-radius: 10px;
+            background-color: #333;
+            color: #00eaff;
+            text-align: center;
+            box-shadow: 0 0 10px #00eaff;
+            transition: box-shadow 0.3s;
+        }
+
+        #answer-input:focus {
+            outline: none;
+            box-shadow: 0 0 20px #ff0077;
+        }
+
+        button {
+            background-color: #00eaff;
+            color: #1f005c;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 5px 0 #0099aa;
+        }
+
+        button:hover {
+            background-color: #ff0077;
+            box-shadow: 0 5px 0 #aa0044;
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #aa0044;
+        }
+
+        #score-box, #message {
+            font-size: 1.1em;
+            margin: 10px 0;
+            font-weight: 600;
+        }
+
+        #final-result {
+            margin-top: 20px;
+            font-size: 1.5em;
+            color: #f39060;
+            display: none;
+        }
+
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="question-counter">
+            ข้อที่: <span id="current-question-number">0</span> / 10
+        </div>
+
+        <div id="timer-box">
+            เวลา: <span id="timer">60</span> วินาที
+        </div>
+        
+        <h1 class="title">คณิตคิดเร็ว ⚡️</h1>
+
+        <div id="score-box">
+            คะแนน: <span id="score">0</span>
+        </div>
+
+        <div id="question-area">
+            <p id="question">กด "เริ่มเกม!" เพื่อเริ่ม</p>
+        </div>
+
+        <input type="number" id="answer-input" placeholder="คำตอบของคุณ" disabled>
+        
+        <button id="start-button">เริ่มเกม!</button>
+
+        <p id="message"></p>
+        <p id="final-result"></p>
+    </div>
+    
+    <script>
+        /* ส่วน JavaScript: การทำงานของเกม */
+        const START_TIME = 60; // 1 นาที
+        const TOTAL_QUESTIONS = 10; // 5 ข้อ
+
+        let score = 0;
+        let timeLeft = START_TIME;
+        let currentQuestion = 0;
+        let correctAnswer = 0;
+        let timerInterval;
+        let gameRunning = false;
+
+        const timerDisplay = document.getElementById('timer');
+        const scoreDisplay = document.getElementById('score');
+        const questionDisplay = document.getElementById('question');
+        const questionNumberDisplay = document.getElementById('current-question-number');
+        const answerInput = document.getElementById('answer-input');
+        const startButton = document.getElementById('start-button');
+        const messageDisplay = document.getElementById('message');
+        const finalResultDisplay = document.getElementById('final-result');
+
+        // ฟังก์ชันสุ่มเลข (1-10) และตัวดำเนินการ (+, -)
+        function generateQuestion() {
+            const num1 = Math.floor(Math.random() * 9) + 2; // 2 ถึง 10
+            const num2 = Math.floor(Math.random() * 9) + 2;
+            const operators = ['+', '-'];
+            const operator = operators[Math.floor(Math.random() * operators.length)];
+
+            let result;
+            if (operator === '+') {
+                result = num1 + num2;
+            } else {
+                // สำหรับการลบ ให้แน่ใจว่าผลลัพธ์ไม่เป็นลบ
+                if (num1 < num2) {
+                    correctAnswer = num2 - num1;
+                    questionDisplay.textContent = `${num2} ${operator} ${num1} = ?`;
+                } else {
+                    correctAnswer = num1 - num2;
+                    questionDisplay.textContent = `${num1} ${operator} ${num2} = ?`;
+                }
+                return;
+            }
+
+            correctAnswer = result;
+            questionDisplay.textContent = `${num1} ${operator} ${num2} = ?`;
+        }
+
+        // ฟังก์ชันเริ่มเกม
+        function startGame() {
+            if (gameRunning) {
+                // ถ้าเกมกำลังทำงาน ปุ่มจะเปลี่ยนเป็น "เริ่มใหม่"
+                location.reload(); 
+                return;
+            }
+
+            // รีเซ็ตค่าเริ่มต้น
+            score = 0;
+            currentQuestion = 0;
+            timeLeft = START_TIME;
+            gameRunning = true;
+            messageDisplay.textContent = '';
+            finalResultDisplay.style.display = 'none';
+
+            scoreDisplay.textContent = score;
+            answerInput.value = '';
+            answerInput.disabled = false;
+            answerInput.focus();
+            startButton.textContent = 'หยุด/เริ่มใหม่';
+            
+            nextQuestion();
+            startTimer();
+        }
+
+        // ฟังก์ชันนับเวลา
+        function startTimer() {
+            timerDisplay.textContent = timeLeft;
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                timerDisplay.textContent = timeLeft;
+
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    endGame('หมดเวลา! ⏰');
+                }
+            }, 1000);
+        }
+
+        // ฟังก์ชันไปข้อถัดไป
+        function nextQuestion() {
+            if (currentQuestion >= TOTAL_QUESTIONS) {
+                endGame('ยอดเยี่ยม! ทำครบ 5 ข้อแล้ว 🎉');
+                return;
+            }
+            
+            currentQuestion++;
+            questionNumberDisplay.textContent = currentQuestion;
+            answerInput.value = '';
+            generateQuestion();
+        }
+
+        // ฟังก์ชันตรวจคำตอบ
+        function checkAnswer() {
+            if (!gameRunning) return;
+
+            const userAnswer = parseInt(answerInput.value);
+            
+            if (isNaN(userAnswer)) {
+                messageDisplay.textContent = 'กรุณาใส่ตัวเลข!';
+                return;
+            }
+
+            if (userAnswer === correctAnswer) {
+                score++;
+                scoreDisplay.textContent = score;
+                messageDisplay.textContent = '✅ ถูกต้อง!';
+            } else {
+                messageDisplay.textContent = `❌ ผิด! คำตอบคือ ${correctAnswer}`;
+            }
+
+            // รอ 1 วินาทีแล้วไปข้อถัดไป
+            setTimeout(() => {
+                messageDisplay.textContent = '';
+                nextQuestion();
+            }, 1000);
+        }
+
+        // ฟังก์ชันตัดจบเกม
+        function endGame(reason) {
+            gameRunning = false;
+            clearInterval(timerInterval);
+            answerInput.disabled = true;
+            startButton.textContent = 'เริ่มเกมใหม่';
+            
+            questionDisplay.textContent = 'เกมจบแล้ว!';
+            messageDisplay.textContent = reason;
+            
+            finalResultDisplay.textContent = `คะแนนสุดท้าย: ${score} คะแนน จาก ${currentQuestion - 1} ข้อ!`;
+            finalResultDisplay.style.display = 'block';
+        }
+
+        // กำหนด Event Listener
+        startButton.addEventListener('click', startGame);
+
+        // ตรวจคำตอบเมื่อกด Enter
+        answerInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && gameRunning) {
+                checkAnswer();
+            }
+        });
+
+    </script>
+</body>
+</html>
